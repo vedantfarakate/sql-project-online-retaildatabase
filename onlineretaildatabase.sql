@@ -588,4 +588,169 @@ USE onlineretailDB;
 GO
 CREATE CLUSTERED INDEX ind_categories_categoryID
 ON categories (categoryID)
+
+
+B.   Indexes on products table 
+   1.clustered on productID: Thise is usually created automatically when the primary key is defiend.
+   2. Non- clustered Index on categoryID: to speed up queries filtering by categoryID.
+   3.Non-clustered Index On price: to speed up queries filtering or sorting by price 
+
+
+--Drop forign key constraint from orderTtems Table 
+
+ ALTER TABLE Orderitems DROP CONSTRAINT FK__orderitem__produ__5535A963;
+
+ --Clustered Index on Products table (productID)
+ CREATE CLUSTERED INDEX inx_products_productId
+ ON Products (productId)
+ 
+ --2. Non-Clustered Index on CategoryID: To speed up queries filtering by CategoryID.
+ CREATE INDEX idx_products_categoryID
+ ON Products (categoryID)
+ GO
+
+ -- Non-Clustered Index on Price: To speed up queries filtering or sorting by Price.
+CREATE NONCLUSTERED INDEX IDX_Products_Price
+ON Products(Price);
 GO
+
+-- Recreate Foreign Key Constraint on OrderItems (ProductID Column)
+ALTER TABLE OrderItems ADD CONSTRAINT FK_OrderItems_Products
+FOREIGN KEY (ProductID) REFERENCES Products(ProductID);
+GO
+
+/*
+C. Indexes on Orders Table
+	1. Clustered Index on OrderID: Usually created with the primary key.
+	2. Non-Clustered Index on CustomerID: To speed up queries filtering by CustomerID.
+	3. Non-Clustered Index on OrderDate: To speed up queries filtering or sorting by OrderDate.
+*/
+
+-- Drop Foreign Key Constraint from OrderItems Table - OrderID
+ALTER TABLE OrderItems DROP CONSTRAINT FK__OrderItem__Order__44FF419A;
+
+-- Clustered Index on OrderID
+CREATE CLUSTERED INDEX IDX_Orders_OrderID
+ON Orders(OrderID);
+GO
+
+-- Non-Clustered Index on CustomerID: To speed up queries filtering by CustomerID.
+CREATE NONCLUSTERED INDEX IDX_Orders_CustomerID
+ON Orders(CustomerID);
+GO
+
+--  Non-Clustered Index on OrderDate: To speed up queries filtering or sorting by OrderDate.
+CREATE NONCLUSTERED INDEX IDX_Orders_OrderDate
+ON Orders(OrderDate);
+GO
+
+-- Recreate Foreign Key Constraint on OrderItems (OrderID Column)
+ALTER TABLE OrderItems ADD CONSTRAINT FK_OrderItems_OrderID
+FOREIGN KEY (OrderID) REFERENCES Orders(OrderID);
+GO
+
+/*
+D. Indexes on OrderItems Table
+	1. Clustered Index on OrderItemID: Usually created with the primary key.
+	2. Non-Clustered Index on OrderID: To speed up queries filtering by OrderID.
+	3. Non-Clustered Index on ProductID: To speed up queries filtering by ProductID.
+*/
+
+-- Clustered Index on OrderItemID
+CREATE CLUSTERED INDEX IDX_OrderItems_OrderItemID
+ON OrderItems(OrderItemID);
+GO
+
+-- Non-Clustered Index on OrderID: To speed up queries filtering by OrderID.
+CREATE NONCLUSTERED INDEX IDX_OrderItems_OrderID
+ON OrderItems(OrderID);
+GO
+
+--  Non-Clustered Index on ProductID: To speed up queries filtering by ProductID.
+CREATE NONCLUSTERED INDEX IDX_OrderItems_ProductID
+ON OrderItems(ProductID);
+GO
+
+
+/*
+
+E. Indexes on Customers Table
+	1. Clustered Index on CustomerID: Usually created with the primary key.
+	2. Non-Clustered Index on Email: To speed up queries filtering by Email.
+	3. Non-Clustered Index on Country: To speed up queries filtering by Country.
+*/
+
+-- Drop Foreign Key Constraint from Orders Table - CustomerID
+ALTER TABLE Orders DROP CONSTRAINT FK__Orders__Customer__403A8C7D;
+
+-- Clustered Index on CustomerID
+CREATE CLUSTERED INDEX IDX_Customers_CustomerID
+ON Customers(CustomerID);
+GO
+
+-- Non-Clustered Index on Email: To speed up queries filtering by Email.
+CREATE NONCLUSTERED INDEX IDX_Customers_Email
+ON Customers(Email);
+GO
+
+--  Non-Clustered Index on Country: To speed up queries filtering by Country.
+CREATE NONCLUSTERED INDEX IDX_Customers_Country
+ON Customers(Country);
+GO
+
+-- Recreate Foreign Key Constraint on Orders (CustomerID Column)
+ALTER TABLE Orders ADD CONSTRAINT FK_Orders_CustomerID
+FOREIGN KEY (CustomerID) REFERENCES Customers(CustomerID);
+GO
+
+
+===============================
+Implementing Views
+===============================
+
+-- Views are virtual tables that represent the result of a query. 
+	They can simplify complex queries and enhance security by restricting access to specific data.
+
+-- View for Product Details: A view combining product details with category names.
+	CREATE VIEW vw_productcategory AS 
+	SELECT p.ProductID,p.Productname,p.price,p.stock,c.categoryname FROM Products AS p
+	INNER JOIN Categories AS c
+	ON p.categoryID = c.categoryID
+	GO
+
+-- Display product details with category names using view
+SELECT * FROM vw_productcategory;
+
+-- View for Customer Orders : A view to get a summary of orders placed by each customer.
+CREATE VIEW vw_customerorder AS 
+SELECT c.CustomerID,c.firstname,c.lastname,COUNT(orderID) AS totalorder
+FROM Orders AS o
+INNER JOIN Customers AS c
+ON o.CustomerID = c.CustomerID
+GROUP BY  c.CustomerID,c.firstname,c.lastname;
+
+-- View for Recent Orders: A view to display orders placed in the last 30 days.
+CREATE VIEW vw_ordercustomerorderitem AS
+SELECT o.OrderID,o.OrderDate,c.CustomerID,c.firstname,c.lastname,
+SUM (oi.quntity * oi.price) AS orderamount
+FROM Customers AS c 
+INNER JOIN Orders AS o
+INNER JOIN Orderitems AS oi ON o.OrderID = oi.OrderID
+ON c.CustomerID = o.CustomerID
+GROUP BY  o.OrderID,o.OrderDate,c.CustomerID,c.firstname,c.lastname
+GO
+
+--Using the vw_ProductDetails view to find products priced between $100 and $500.
+SELECT * FROM vw_productcategory
+WHERE stock BETWEEN 50 AND 100;
+
+--Using the vw_ProductDetails view to count the number of products in each category.
+SELECT Categoryname, COUNT(ProductID) AS productcount
+FROM vw_productcategory
+GROUP BY Categoryname;
+
+--Using the vw_CustomerOrders view to find customers who have placed more than 1 orders.
+SELECT * FROM vw_customerorder WHERE CustomerID > 1;
+
+--Using the vw_RecentOrders view to find recent orders where the total amount is greater than $1000.
+SELECT * FROM vw_productcategory WHERE stock <150
